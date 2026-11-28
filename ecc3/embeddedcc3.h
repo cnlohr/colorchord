@@ -1,8 +1,7 @@
 #ifndef _EMBEDDEDCC3_H
 #define _EMBEDDEDCC3_H
 
-// TODO: Fix function names.
-// TODO: Fix #define names.
+// TODO: Improve performance of ECC3toHEX / HSVtoHEX
 
 // What if we do an IIR based falloff
 // but, we were very careful about what that IIR window was.
@@ -159,6 +158,7 @@ static void ECC3Update( embeddedcc3 * ecc, ECC3_FRAMETYPE * frames, int nrframes
 		int j;
 
 		// Integrate 3 loops of below to avoid register juggling.
+		// See code below for explaination of what this is doing.
 		for( j = 0; j < nrframes-2; j+=3 )
 		{
 			ECC3_FRAMETYPE v;
