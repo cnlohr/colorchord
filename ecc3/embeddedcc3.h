@@ -373,9 +373,6 @@ static void ECC3ComputeNotes( embeddedcc3 * ecc )
 				thisfreq += (1<<ECC3_SEMIBITSPERBIN)*ECC3_BPERO;
 			}
 
-
-printf( "%d/%d/%d min %d TF: %d\n", prevBin, thisBin, nextBin, ECC3_MIN_AMP_FOR_NOTE, thisfreq );
-
 			//Okay, we have a peak, and a frequency. Now, we need to search
 			//through the existing notes to see if we have any matches.
 			//If we have a note that's close enough, we will try to pull it
