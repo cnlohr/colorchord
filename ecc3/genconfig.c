@@ -12,8 +12,11 @@ int main( int argc, char ** argv )
 		return -1;
 	}
 
+	//const float defaultBase = 32.7032; // C1
+	const float defaultBase = 41.2034; // E1
+
 	float sps = atof(argv[1]);
-	float freqbase = (argc > 2) ? atof(argv[2]) : 32.7032;
+	float freqbase = (argc > 2) ? atof(argv[2]) : ;
 	int ECC3_BPERO = (argc > 3) ? atoi(argv[3]) : 24;
 	int octaves = (argc > 4) ? atoi(argv[4]) : 6;
 	float Q = (argc > 5) ? atof(argv[5]) : 1.0;
@@ -75,25 +78,25 @@ int main( int argc, char ** argv )
 		//printf( "%d: %f: om:%f %llu %llu\n", i, fTarget, omegaPerSample, (1ULL<<32)-ecc3_constants[i], (1ULL<<32)-ecc3_iirfalloff[i] );
 	}
 
-	printf( "const uint32_t ecc3_constants[%d] = {\n\t", ECC3_BINS );
-	for( int i = 0; i < ECC3_BINS; i++ ) printf( "%u,%s", ecc3_constants[i], ((i&0x7) == 0x7) ? "\n\t" : " " );
-	printf( "};\n" );
+	printf( "\nconst uint32_t ecc3_constants[%d] = {\n\t", ECC3_BINS );
+	for( int i = 0; i < ECC3_BINS; i++ ) printf( "%u,%s", ecc3_constants[i], ((i&0x7) == 0x7 && (i!=ECC3_BINS-1)) ? "\n\t" : " " );
+	printf( "\n};\n" );
 
-	printf( "const uint32_t ecc3_iirfalloff[%d] = {\n\t", ECC3_BINS );
-	for( int i = 0; i < ECC3_BINS; i++ ) printf( "%u,%s", ecc3_iirfalloff[i], ((i&0x7) == 0x7) ? "\n\t" : " " );
-	printf( "};\n" );
+	printf( "\nconst uint32_t ecc3_iirfalloff[%d] = {\n\t", ECC3_BINS );
+	for( int i = 0; i < ECC3_BINS; i++ ) printf( "%u,%s", ecc3_iirfalloff[i], ((i&0x7) == 0x7 && (i!=ECC3_BINS-1)) ? "\n\t" : " " );
+	printf( "\n};\n" );
 
-	printf( "const uint32_t ecc3_powerfalloff[%d] = {\n\t", ECC3_BINS );
-	for( int i = 0; i < ECC3_BINS; i++ ) printf( "%u,%s", ecc3_powerfalloff[i], ((i&0x7) == 0x7) ? "\n\t" : " " );
-	printf( "};\n" );
+	printf( "\nconst uint32_t ecc3_powerfalloff[%d] = {\n\t", ECC3_BINS );
+	for( int i = 0; i < ECC3_BINS; i++ ) printf( "%u,%s", ecc3_powerfalloff[i], ((i&0x7) == 0x7 && (i!=ECC3_BINS-1)) ? "\n\t" : " " );
+	printf( "\n};\n" );
 
-	printf( "const uint32_t ecc3_phasorsin[%d] = {\n\t", ECC3_BINS );
-	for( int i = 0; i < ECC3_BINS; i++ ) printf( "%u,%s", ecc3_phasorsin[i], ((i&0x7) == 0x7) ? "\n\t" : " " );
-	printf( "};\n" );
+	printf( "\nconst uint32_t ecc3_phasorsin[%d] = {\n\t", ECC3_BINS );
+	for( int i = 0; i < ECC3_BINS; i++ ) printf( "%u,%s", ecc3_phasorsin[i], ((i&0x7) == 0x7 && (i!=ECC3_BINS-1)) ? "\n\t" : " " );
+	printf( "\n};\n" );
 
-	printf( "const uint32_t ecc3_phasorcos[%d] = {\n\t", ECC3_BINS );
-	for( int i = 0; i < ECC3_BINS; i++ ) printf( "%u,%s", ecc3_phasorcos[i], ((i&0x7) == 0x7) ? "\n\t" : " " );
-	printf( "};\n" );
+	printf( "\nconst uint32_t ecc3_phasorcos[%d] = {\n\t", ECC3_BINS );
+	for( int i = 0; i < ECC3_BINS; i++ ) printf( "%u,%s", ecc3_phasorcos[i], ((i&0x7) == 0x7 && (i!=ECC3_BINS-1)) ? "\n\t" : " " );
+	printf( "\n};\n" );
 
 	printf( "\n" );
 	printf( "#endif\n" );

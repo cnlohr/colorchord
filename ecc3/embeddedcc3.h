@@ -70,7 +70,7 @@
 #endif
 
 #ifndef ECC3_NOTE_FINAL_AMP
-	#define ECC3_NOTE_FINAL_AMP  12   //Number from 0...255
+	#define ECC3_NOTE_FINAL_AMP  24   //Number from 0...255
 #endif
 
 #ifndef ECC3_SORT_NOTES
@@ -155,7 +155,37 @@ static void ECC3Update( embeddedcc3 * ecc, ECC3_FRAMETYPE * frames, int nrframes
 		int32_t sprev2 = sprevaptr[1];
 		uint32_t coeff = ecc3_constants[i];
 		uint32_t iircons = ecc3_iirfalloff[i];
-		for( int j = 0; j < nrframes; j++ )
+
+		int j;
+
+		// Integrate 3 loops of below to avoid register juggling.
+		for( j = 0; j < nrframes-2; j+=3 )
+		{
+			ECC3_FRAMETYPE v;
+
+			v = ECC3_AUDIO_LEVEL(frames[j+0]);
+
+			int32_t s = 
+				v 
+				+ 2*((sprev *(uint64_t)coeff  )>>32)
+				-   ((sprev2*(uint64_t)iircons)>>32);
+
+			v = ECC3_AUDIO_LEVEL(frames[j+1]);
+
+			sprev2 = 
+				v
+				+ 2*((s     *(uint64_t)coeff  )>>32)
+				-   ((sprev *(uint64_t)iircons)>>32);
+
+			v = ECC3_AUDIO_LEVEL(frames[j+2]);
+
+			sprev = 
+				v
+				+ 2*((sprev2 *(uint64_t)coeff  )>>32)
+				-   ((s      *(uint64_t)iircons)>>32);
+		}
+
+		for( ; j < nrframes; j++ )
 		{
 			ECC3_FRAMETYPE v = ECC3_AUDIO_LEVEL(frames[j]);
 			//
@@ -310,6 +340,7 @@ static void ECC3ComputeNotes( embeddedcc3 * ecc )
 			int offset;
 			adjLeft++; if( adjLeft == ECC3_BPERO ) adjLeft = 0;
 			adjRight++; if( adjRight == ECC3_BPERO ) adjRight = 0;
+
 			if( thisBin < ECC3_MIN_AMP_FOR_NOTE ) continue;
 			if( prevBin > thisBin || nextBin > thisBin ) continue;
 			if( prevBin == thisBin && nextBin == thisBin ) continue;
@@ -335,8 +366,15 @@ static void ECC3ComputeNotes( embeddedcc3 * ecc )
 			thisfreq += (offset+(1<<(15-ECC3_SEMIBITSPERBIN)))>>(16-ECC3_SEMIBITSPERBIN);
 
 			//In the event we went 'below zero' need to wrap to the top.
-			if( thisfreq > 255-(1<<ECC3_SEMIBITSPERBIN) )
-				thisfreq = (1<<ECC3_SEMIBITSPERBIN)*ECC3_BPERO - (256-thisfreq);
+			//if( thisfreq > 255-(1<<ECC3_SEMIBITSPERBIN) )
+			//	thisfreq = (1<<ECC3_SEMIBITSPERBIN)*ECC3_BPERO - (256-thisfreq);
+			if( thisfreq < 0 )
+			{
+				thisfreq += (1<<ECC3_SEMIBITSPERBIN)*ECC3_BPERO;
+			}
+
+
+printf( "%d/%d/%d min %d TF: %d\n", prevBin, thisBin, nextBin, ECC3_MIN_AMP_FOR_NOTE, thisfreq );
 
 			//Okay, we have a peak, and a frequency. Now, we need to search
 			//through the existing notes to see if we have any matches.
@@ -505,14 +543,6 @@ static void ECC3ComputeNotes( embeddedcc3 * ecc )
 
 static void ECC3UpdateLinearLEDs(embeddedcc3 * ecc)
 {
-	//Source material:
-	/*
-		extern uint8_t  note_peak_freqs[];
-		extern uint16_t note_peak_amps[];  //[MAXNOTES] 
-		extern uint16_t note_peak_amps2[];  //[MAXNOTES]  (Responds quicker)
-		extern uint8_t  note_jumped_to[]; //[MAXNOTES] When a note combines into another one,
-	*/
-
 	//Goal: Make splotches of light that are porportional to the strength of notes.
 	//Color them according to value in note_peak_amps2.
 

@@ -1,5 +1,5 @@
 
-
+#define CNFGOGL
 #define CNFG_IMPLEMENTATION
 #include "../../colorchord2/rawdraw/rawdraw_sf.h"
 #include "../../colorchord2/cnfa/CNFA_pulse.c"
@@ -13,12 +13,14 @@
 #define ECC3_OCTAVES 6
 #define ECC3_NUM_LIN_LEDS 6
 
-#define FREQ_BASE 32.7
+#define ECC3_AUDIO_LEVEL(x) ((x)>>2)
 
 #include "../embeddedcc3.h"
 
 #define TARG_SPS 12000
 
+#define FREQ_BASE 41.2034 // E1
+//#define FREQ_BASE 32.7032 // C1
 
 float setRot = 1.25;
 
