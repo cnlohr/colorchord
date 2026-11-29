@@ -13,16 +13,20 @@
 #define ECC3_OCTAVES 6
 #define ECC3_NUM_LIN_LEDS 6
 
-#define ECC3_AUDIO_LEVEL(x) ((x)>>2)
+#define ECC3_AUDIO_LEVEL(x) ((x)>>1)
 
 #include "../embeddedcc3.h"
 
-#define TARG_SPS 12000
+#define TARG_SPS 48000
 
 #define FREQ_BASE 41.2034 // E1
 //#define FREQ_BASE 32.7032 // C1
 
 float setRot = 1.25;
+
+#define NCSPECMAX 8192
+float NCspectrogram[NCSPECMAX][ECC3_BINS];
+int NCspechead;
 
 void HandleKey( int keycode, int bDown )
 {
@@ -80,6 +84,13 @@ void AudioCB( struct CNFADriver * sd, short * out, short * in, int framesp, int 
 			if( power > maxv ) maxv = power;
 		}
 
+
+	for( int i = 0; i < ECC3_BINS; i++ )
+	{
+		NCspectrogram[NCspechead%NCSPECMAX][i] = cc3.nc_values[i];
+	}
+	NCspechead++;
+
 	ECC3ComputeNotes(&cc3);
 	ECC3UpdateLinearLEDs(&cc3);
 	//ECC3UpdateAllSameLEDs(&cc3);
@@ -106,7 +117,10 @@ int main()
 		float fTarget = FREQ_BASE * pow( 2, (i-0.5)/(float)ECC3_BPERO );
 		float omegaPerSample = fTarget / TARG_SPS * 3.1415926 * 2;
 
-		float Q = 1.0; // Higher Q = more narrow.
+		// Janky test that Vega wanted me to do to give base more
+		// precision on the low end time-wise.
+		//float Q = 0.1 + i*0.0046875; // Higher Q = more narrow.
+		float Q = 0.5;
 
 		float tFalloff = 1-(1./Q*omegaPerSample/ECC3_BPERO);
 
@@ -140,6 +154,35 @@ int main()
 		fx = 0;
 
 		float BPERONCTotals[ECC3_BPERO] = { 0 };
+
+
+		{
+			uint32_t specgram[ECC3_BINS][w];
+			for( int x = 0; x < w; x++ )
+			{
+				for( int i = 0; i < ECC3_BINS; i++ )
+				{
+					float v = NCspectrogram[(((NCspechead-x-1)%NCSPECMAX)+NCSPECMAX)%NCSPECMAX][i];
+					float scale = 1;
+					int vpos = i;
+					if( v <= 0 )
+					{
+						specgram[ECC3_BINS-i-1][x] = 0x00000000;
+					}
+					else
+					{
+						int vsc = v*scale;
+						if( vsc > 255 ) vsc = 255;
+						uint32_t hex = ECC3toHEX( (i%ECC3_BPERO)*8, 255, vsc );
+						hex = ( ((hex&0xff)<<16) | ((hex&0xff00)<<16) | ((hex&0xff0000)>>8) | 0xff );
+						specgram[ECC3_BINS-i-1][x] = hex;
+					}
+				}
+			}
+			CNFGBlitImage( specgram, 16, 0, w, ECC3_BINS );
+		}
+
+
 
 		for( int i = 0; i < ECC3_BINS-1; i++ )
 		{
@@ -206,13 +249,12 @@ int main()
 
 		fx = 0;
 
-
 		for( int i = 0; i < ECC3_BPERO; i++ )
 		{
 			float v =  BPERONCTotals[i];
 			int negative = v < 0;
 
-			float scale = 0.01;
+			float scale = 0.003;
 
 			if( negative )
 			{

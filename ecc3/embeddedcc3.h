@@ -218,6 +218,28 @@ static void ECC3Update( embeddedcc3 * ecc, ECC3_FRAMETYPE * frames, int nrframes
 	}
 }
 
+static void ECC3UpdateOneSample( embeddedcc3 * ecc, ECC3_FRAMETYPE v )
+{
+	int i;
+	int32_t * sprevaptr = ecc->spreva2[0];
+	for( i = 0; i < ECC3_BINS; i++ )
+	{
+		int32_t sprev = sprevaptr[0];
+		int32_t sprev2 = sprevaptr[1];
+		uint32_t coeff = ecc3_constants[i];
+		uint32_t iircons = ecc3_iirfalloff[i];
+
+		int32_t s = 
+			v 
+			+ 2*((sprev *(uint64_t)coeff  )>>32)
+			-   ((sprev2*(uint64_t)iircons)>>32);
+
+		sprevaptr[0] = s;     // sprev = s;
+		sprevaptr[1] = sprev; // sprev2 = sprev;
+		sprevaptr += 2;
+	}
+}
+
 static void ECC3ComputeNotes( embeddedcc3 * ecc )
 {
 	int32_t realimag[ECC3_BINS][2];
@@ -243,7 +265,6 @@ static void ECC3ComputeNotes( embeddedcc3 * ecc )
 	for( n = 0; n < ECC3_BPERO; n++ )
 	{
 		int32_t powervalue = 0;
-		int sum = 0;
 		for( int o = 0; o < ECC3_OCTAVES; o++ )
 		{
 			int i = n + o * ECC3_BPERO;
@@ -260,7 +281,6 @@ static void ECC3ComputeNotes( embeddedcc3 * ecc )
 			// we don't lose precision in the NC step.
 
 			uint32_t powerfalloff = ecc3_powerfalloff[i];
-			int noteinoctave = i%ECC3_BPERO;
 
 			// Feather start and end.
 			if( o == 0 )
@@ -287,13 +307,16 @@ static void ECC3ComputeNotes( embeddedcc3 * ecc )
 			#define ECC3_LOCAL_INASCALE 8
 			int v =  -(( (rp * (int64_t)rotrn)>>ECC3_LOCAL_INASCALE) + ((ip * (int64_t)rotin)>>ECC3_LOCAL_INASCALE));
 
-			int negative = 0;
-			if( v < 0 ) continue;
-			v = (ECC3_apsqrt(v));
-
-			ecc->nc_values[i] = v;
-
-			powervalue += v;
+			if( v >= 0 )
+			{
+				v = (ECC3_apsqrt(v));
+				ecc->nc_values[i] = v;
+				powervalue += v;
+			}
+			else
+			{
+				ecc->nc_values[i] = 0;
+			}
 		}
 		folded_dft_nc_unfiltered[n] = powervalue;
 		// Right now, this tops out around 22193.  
@@ -543,13 +566,12 @@ static void ECC3UpdateLinearLEDs(embeddedcc3 * ecc)
 	//Goal: Make splotches of light that are porportional to the strength of notes.
 	//Color them according to value in note_peak_amps2.
 
-	uint8_t i;
-	int8_t k;
-	uint16_t j, l;
+	uint_least8_t i;
+	uint_least16_t j, l;
 	uint32_t total_size_all_notes = 0;
 	int32_t porpamps[ECC3_MAXNOTES]; //LEDs for each corresponding note.
 	uint8_t sorted_note_map[ECC3_MAXNOTES]; //mapping from which note into the array of notes from the rest of the system.
-	uint8_t sorted_map_count = 0;
+	uint_least8_t sorted_map_count = 0;
 	uint32_t note_nerf_a = 0;
 
 	for( i = 0; i < ECC3_MAXNOTES; i++ )
@@ -628,7 +650,6 @@ static void ECC3UpdateLinearLEDs(embeddedcc3 * ecc)
 
 	for( i = 0; i < sorted_map_count; i++ )
 	{
-		uint16_t ist = local_peak_amps[i];
 		porpamps[i] = 0;
 		total_size_all_notes += local_peak_amps[i];
 	}
@@ -842,8 +863,8 @@ static uint32_t ECC3HSVtoHEX( uint8_t hue, uint8_t sat, uint8_t val )
 static uint32_t ECC3toHEX( uint8_t note, uint8_t sat, uint8_t val )
 {
 	uint16_t hue = 0;
-	uint16_t third = 65535/3;
-	uint16_t scalednote = note;
+	const uint32_t third = 65535/3;
+	//uint16_t scalednote = note;
 	uint32_t renote = ((uint32_t)note * 65536) / ECC3_NOTERANGE;
 
 	//Note is expected to be a vale from 0..(ECC3_NOTERANGE-1)

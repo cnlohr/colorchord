@@ -1,6 +1,6 @@
 all : test
 
-CFLAGS := -I../../colorchord2/rawdraw -g
+CFLAGS := -I../../colorchord2/rawdraw -g -Wall -Wextra
 
 test : test.c
 	gcc $(CFLAGS) -o $@ $^ -lX11 -lpulse -lm -lGL
