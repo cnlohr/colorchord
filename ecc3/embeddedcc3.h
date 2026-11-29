@@ -3,6 +3,7 @@
 
 // TODO: Improve performance of ECC3toHEX / HSVtoHEX
 // TODO: Add the Murnane Method to increase performance.
+// TODO: Add CCLights
 
 // What if we do an IIR based falloff
 // but, we were very careful about what that IIR window was.
@@ -101,17 +102,22 @@
 
 // Goertzels basically requires the coefficients to be 32-bits.
 #ifndef ECC3_CONSTANTS_INCLUDED
-	uint32_t ecc3_constants[ECC3_BINS];
-	uint32_t ecc3_iirfalloff[ECC3_BINS];
-	uint32_t ecc3_powerfalloff[ECC3_BINS];
-	uint32_t ecc3_phasorsin[ECC3_BINS];
-	uint32_t ecc3_phasorcos[ECC3_BINS];
+	uint32_t ecc3_constants[ECC3_BPERO];
+	uint32_t ecc3_iirfalloff[ECC3_BPERO];
+	uint32_t ecc3_powerfalloff[ECC3_BPERO];
+	uint32_t ecc3_phasorsin[ECC3_BPERO];
+	uint32_t ecc3_phasorcos[ECC3_BPERO];
 	uint32_t ecc3_ncrotateC;
 	uint32_t ecc3_ncrotateS;
 #endif
 
 typedef struct embeddedcc3_t
 {
+	uint_least16_t ledSpin;
+	uint_least8_t RootNoteOffset;
+	uint_least8_t murnaneIndex;
+	int32_t murnaneSums[ECC3_OCTAVES];
+
 	int32_t spreva2[ECC3_BINS][2];
 
 	// Internal state, that is not used between phases. 
@@ -129,9 +135,6 @@ typedef struct embeddedcc3_t
 	uint16_t ledAmpOut[ECC3_NUM_LIN_LEDS];
 	uint8_t ledFreqOut[ECC3_NUM_LIN_LEDS];
 	uint8_t ledFreqOutOld[ECC3_NUM_LIN_LEDS];
-
-	uint16_t ledSpin;
-	uint8_t RootNoteOffset;
 
 } embeddedcc3;
 
@@ -151,12 +154,19 @@ static uint32_t ECC3toHEX( uint8_t note, uint8_t sat, uint8_t val ) ECC3_DECORAT
 static uint32_t ECC3HSVtoHEX( uint8_t hue, uint8_t sat, uint8_t val ) ECC3_DECORATOR;
 static int ECC3_apsqrt( uint32_t i ) ECC3_DECORATOR;
 
+#if 0
 static void ECC3Update( embeddedcc3 * ecc, ECC3_FRAMETYPE * frames, int nrframes )
 {
 	int i;
-	int32_t * sprevaptr = ecc->spreva2[0];
-	for( i = 0; i < ECC3_BINS; i++ )
+
+	int murnaneIndex = ecc->murnaneIndex;
+
+	for( i = 0; i < ECC3_BPERO; i++ )
 	{
+		int octave = __builtin_ctz( murnaneIndex & ((1<<ECC3_OCTAVES)-1) );
+		printf( "OCTAVE: %d\n", octave );
+
+		int32_t * sprevaptr = ecc->spreva2[octave * ECC3_BPERO];
 		int32_t sprev = sprevaptr[0];
 		int32_t sprev2 = sprevaptr[1];
 		uint32_t coeff = ecc3_constants[i];
@@ -223,27 +233,49 @@ static void ECC3Update( embeddedcc3 * ecc, ECC3_FRAMETYPE * frames, int nrframes
 		sprevaptr[1] = sprev2;
 		sprevaptr += 2;
 	}
+
+	ecc->murnaneIndex = murnaneIndex;
 }
+#endif
 
 static void ECC3UpdateOneSample( embeddedcc3 * ecc, ECC3_FRAMETYPE v )
 {
 	int i;
-	int32_t * sprevaptr = ecc->spreva2[0];
-	for( i = 0; i < ECC3_BINS; i++ )
+
+	int murnaneIndex = ecc->murnaneIndex++;
+	int octave = ECC3_OCTAVES-__builtin_ctz( murnaneIndex & ((1<<(ECC3_OCTAVES-1))-1) )-2;
+	if( octave < 0 ) octave = ECC3_OCTAVES-1;
+
+	for( int o = 0; o < ECC3_OCTAVES-1; o++ )
 	{
-		int32_t sprev = sprevaptr[0];
-		int32_t sprev2 = sprevaptr[1];
-		uint32_t coeff = ecc3_constants[i];
-		uint32_t iircons = ecc3_iirfalloff[i];
+		ecc->murnaneSums[o] += v;
+	}
 
-		int32_t s = 
-			v 
-			+ 2*((sprev *(uint64_t)coeff  )>>32)
-			-   ((sprev2*(uint64_t)iircons)>>32);
+	for( int o = octave; ; o = ECC3_OCTAVES-1 )
+	{
+		int b_offset = o*ECC3_BPERO;
+		int32_t * sprevaptr = ecc->spreva2[b_offset];
 
-		sprevaptr[0] = s;     // sprev = s;
-		sprevaptr[1] = sprev; // sprev2 = sprev;
-		sprevaptr += 2;
+		int32_t ms = ecc->murnaneSums[o] >> ((ECC3_OCTAVES-1)-o);
+
+		for( i = 0; i < ECC3_BPERO; i++ )
+		{
+			int32_t sprev = sprevaptr[0];
+			int32_t sprev2 = sprevaptr[1];
+			uint32_t coeff = ecc3_constants[i];
+			uint32_t iircons = ecc3_iirfalloff[i];
+
+			int32_t s = 
+				ms
+				+ 2*((sprev *(uint64_t)coeff  )>>32)
+				-   ((sprev2*(uint64_t)iircons)>>32);
+
+			sprevaptr[0] = s;     // sprev = s;
+			sprevaptr[1] = sprev; // sprev2 = sprev;
+			sprevaptr += 2;
+		}
+		ecc->murnaneSums[o] = 0;
+		if( o == ECC3_OCTAVES-1 ) break;
 	}
 }
 
@@ -252,20 +284,21 @@ static void ECC3ComputeNotes( embeddedcc3 * ecc )
 	int32_t realimag[ECC3_BINS][2];
 
 	int i;
-	for( i = 0; i < ECC3_BINS; i++ )
+	int bio = 0;
+	for( i = 0; i < ECC3_BINS; i++, bio++ )
 	{
+		if( bio == ECC3_BPERO ) bio = 0;
 		int32_t sprev = ecc->spreva2[i][0];
 		int32_t sprev2 = ecc->spreva2[i][1];
 
-		int32_t real = ( ( sprev * (uint64_t)ecc3_phasorcos[i]) >> 32) - sprev2;
-		int32_t imag = ( ( sprev * (uint64_t)ecc3_phasorsin[i]) >> 32);
+		int32_t real = ( ( sprev * (uint64_t)ecc3_phasorcos[bio]) >> 32) - sprev2;
+		int32_t imag = ( ( sprev * (uint64_t)ecc3_phasorsin[bio]) >> 32);
 
 		realimag[i][0] = real;
 		realimag[i][1] = imag;
 	}
 
 	int n;
-
 
 	uint32_t folded_dft_nc_unfiltered[ECC3_BPERO];
 
@@ -287,7 +320,7 @@ static void ECC3ComputeNotes( embeddedcc3 * ecc )
 			// It's algebraically more work to do the scaling here, but we want to do it here so
 			// we don't lose precision in the NC step.
 
-			uint32_t powerfalloff = ecc3_powerfalloff[i];
+			uint32_t powerfalloff = ecc3_powerfalloff[n];
 
 			// Feather start and end.
 			if( o == 0 )

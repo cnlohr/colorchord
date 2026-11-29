@@ -17,7 +17,7 @@
 
 #include "../embeddedcc3.h"
 
-#define TARG_SPS 48000
+#define TARG_SPS 44100
 
 #define FREQ_BASE 41.2034 // E1
 //#define FREQ_BASE 32.7032 // C1
@@ -56,23 +56,25 @@ float imags[ECC3_BINS];
 
 void AudioCB( struct CNFADriver * sd, short * out, short * in, int framesp, int framesr )
 {
-	ECC3Update( &cc3, in, framesr );
+//	ECC3Update( &cc3, in, framesr );
+	int f; for( f = 0; f < framesr; f++ ) ECC3UpdateOneSample( &cc3, in[f] );
+
 
 //	printf( "%d\n", ecc3_constants[0] );
 //	printf( "%d %d %d\n", framesr, cc3.spreva2[0], cc3.spreva2[1] );
 		for( int i = 0; i < ECC3_BINS; i++ )
 		{
-			float fTarget = FREQ_BASE * pow( 2, (i-0.5)/(float)ECC3_BPERO );
-			float omegaPerSample = fTarget / TARG_SPS * 3.1415926 * 2;
+			//float fTarget = FREQ_BASE * pow( 2, (i-0.5)/(float)ECC3_BPERO );
+			//float omegaPerSample = fTarget / TARG_SPS * 3.1415926 * 2;
 
 			float sprev = cc3.spreva2[i][0];
 			float sprev2 = cc3.spreva2[i][1];
-			float coeff = 2 * (ecc3_phasorcos[i] / (float)(1ULL<<32));
+			float coeff = 2 * (ecc3_phasorcos[i%ECC3_BPERO] / (float)(1ULL<<32));
 
 			float power = sprev*sprev + sprev2*sprev2 - (coeff * sprev * sprev2);
 
 
-			float coeff_s = 2 * sin( omegaPerSample );
+			float coeff_s = 2 * ecc3_phasorsin[i%ECC3_BPERO] / (float)(1ULL<<32); //sin( omegaPerSample );
 			double rR = 0.5 * coeff   * sprev - sprev2;
 			double rI = 0.5 * coeff_s * sprev;
 			//printf ("%f %f  %f %f (%f %f)\n", sprev, sprev2, rR, rI, coeff_s, coeff );
@@ -112,7 +114,8 @@ int main()
 	ecc3_ncrotateC = cos(NCRotation)*((1ULL<<32)-1);
 	ecc3_ncrotateS = sin(NCRotation)*((1ULL<<32)-1);
 
-	for( int i = 0; i < ECC3_BINS; i++ )
+	int qstart = ECC3_BPERO * (ECC3_OCTAVES-1);
+	for( int i = qstart; i < ECC3_BINS; i++ )
 	{
 		float fTarget = FREQ_BASE * pow( 2, (i-0.5)/(float)ECC3_BPERO );
 		float omegaPerSample = fTarget / TARG_SPS * 3.1415926 * 2;
@@ -125,14 +128,14 @@ int main()
 		float tFalloff = 1-(1./Q*omegaPerSample/ECC3_BPERO);
 
 		float rescalePhasor = ((tFalloff+1)/2); // Is this right?  It looks right.
-		ecc3_constants[i] = cos( omegaPerSample ) * ((1ULL<<32)-1) * rescalePhasor;
-		ecc3_phasorsin[i] = sin( omegaPerSample ) * ((1ULL<<32)-1);
-		ecc3_phasorcos[i] = cos( omegaPerSample ) * ((1ULL<<32)-1);
-		ecc3_iirfalloff[i] = tFalloff *(1ULL<<32);
+		ecc3_constants[i-qstart] = cos( omegaPerSample ) * ((1ULL<<32)-1) * rescalePhasor;
+		ecc3_phasorsin[i-qstart] = sin( omegaPerSample ) * ((1ULL<<32)-1);
+		ecc3_phasorcos[i-qstart] = cos( omegaPerSample ) * ((1ULL<<32)-1);
+		ecc3_iirfalloff[i-qstart] = tFalloff * (1ULL<<32);
 
 		// Treat ECC3_BINS = unity.
 		float power_falloff = pow( 0.5, ((ECC3_BINS-i)/(float)ECC3_BPERO));
-		ecc3_powerfalloff[i] = power_falloff*(1ULL<<32);
+		ecc3_powerfalloff[i-qstart] = power_falloff*(1ULL<<32);
 
 		printf( "%d: %f: om:%f %llu %llu\n", i, fTarget, omegaPerSample, (1ULL<<32)-ecc3_constants[i], (1ULL<<32)-ecc3_iirfalloff[i] );
 	}
@@ -153,7 +156,7 @@ int main()
 
 		fx = 0;
 
-		float BPERONCTotals[ECC3_BPERO] = { 0 };
+		float BPERONCTotals[ECC3_BINS] = { 0 };
 
 
 		{
@@ -201,7 +204,7 @@ int main()
 			float rN = cos(relativeRotate)*inrN - sin(relativeRotate)*iniN;
 			float iN = sin(relativeRotate)*inrN + cos(relativeRotate)*iniN;
 			float v =  -(rP * rN + iP * iN);
-			float ascale = ecc3_powerfalloff[i] / (float)(1ULL<<32);
+			float ascale = ecc3_powerfalloff[i%ECC3_BPERO] / (float)(1ULL<<32);
 
 			int negative = 0;
 			if( v < 0 ) { v = -v; negative = 1; }
