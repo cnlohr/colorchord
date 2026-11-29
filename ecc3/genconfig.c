@@ -8,15 +8,15 @@ int main( int argc, char ** argv )
 {
 	if( argc < 2 )
 	{
-		fprintf( stderr, "Usage: genconfig [SPS] [Freq Base=32.7032] [BPERO=24] [OCTAVES=6] [Q=1.0]\n" );
+		fprintf( stderr, "Usage: genconfig [SPS] [Freq Base=32.7032=c1 (41.2034 is e1)] [BPERO=24] [OCTAVES=6] [Q=1.0]\n" );
 		return -1;
 	}
 
-	//const float defaultBase = 32.7032; // C1
-	const float defaultBase = 41.2034; // E1
+	const float defaultBase = 32.7032; // C1
+	//const float defaultBase = 41.2034; // E1
 
 	float sps = atof(argv[1]);
-	float freqbase = (argc > 2) ? atof(argv[2]) : ;
+	float freqbase = (argc > 2) ? atof(argv[2]) : defaultBase;
 	int ECC3_BPERO = (argc > 3) ? atoi(argv[3]) : 24;
 	int octaves = (argc > 4) ? atoi(argv[4]) : 6;
 	float Q = (argc > 5) ? atof(argv[5]) : 1.0;
