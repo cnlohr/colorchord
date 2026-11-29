@@ -86,6 +86,11 @@
 	#define ECC3_AUDIO_LEVEL(x) ((x)>>2)
 #endif
 
+#ifndef ECC3_DECORATOR
+	#define ECC3_DECORATOR
+#endif
+
+
 #ifndef ECC3_BINS
 #define ECC3_BINS ((ECC3_BPERO)*(ECC3_OCTAVES))
 #endif
@@ -130,19 +135,20 @@ typedef struct embeddedcc3_t
 } embeddedcc3;
 
 static void ECC3Reset( embeddedcc3 * ecc ) { memset( ecc, 0, sizeof(*ecc) ); }
-static void ECC3Update( embeddedcc3 * ecc, ECC3_FRAMETYPE * frames, int nrframes );
-static void ECC3ComputeNotes( embeddedcc3 * ecc );
+static void ECC3Update( embeddedcc3 * ecc, ECC3_FRAMETYPE * frames, int nrframes ) ECC3_DECORATOR;
+static void ECC3UpdateOneSample( embeddedcc3 * ecc, ECC3_FRAMETYPE v ) ECC3_DECORATOR;
+static void ECC3ComputeNotes( embeddedcc3 * ecc ) ECC3_DECORATOR;
 
-static void ECC3UpdateLinearLEDs(embeddedcc3 * ecc);
-static void ECC3UpdateAllSameLEDs( embeddedcc3 * ecc );
+static void ECC3UpdateLinearLEDs(embeddedcc3 * ecc) ECC3_DECORATOR;
+static void ECC3UpdateAllSameLEDs( embeddedcc3 * ecc ) ECC3_DECORATOR;
 
 // Also need "cells"
 
 
 // Utility
-static uint32_t ECC3toHEX( uint8_t note, uint8_t sat, uint8_t val );
-static uint32_t ECC3HSVtoHEX( uint8_t hue, uint8_t sat, uint8_t val );
-static int ECC3_apsqrt( uint32_t i );
+static uint32_t ECC3toHEX( uint8_t note, uint8_t sat, uint8_t val ) ECC3_DECORATOR;
+static uint32_t ECC3HSVtoHEX( uint8_t hue, uint8_t sat, uint8_t val ) ECC3_DECORATOR;
+static int ECC3_apsqrt( uint32_t i ) ECC3_DECORATOR;
 
 static void ECC3Update( embeddedcc3 * ecc, ECC3_FRAMETYPE * frames, int nrframes )
 {

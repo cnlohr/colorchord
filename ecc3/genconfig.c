@@ -47,8 +47,8 @@ int main( int argc, char ** argv )
 	uint32_t ecc3_ncrotateC = cos(NCRotation)*((1ULL<<32)-1);
 	uint32_t ecc3_ncrotateS = sin(NCRotation)*((1ULL<<32)-1);
 
-	printf( "const uint32_t ecc3_ncrotateC = %u\n", ecc3_ncrotateC );
-	printf( "const uint32_t ecc3_ncrotateS = %u\n", ecc3_ncrotateS );
+	printf( "const uint32_t ecc3_ncrotateC = %u;\n", ecc3_ncrotateC );
+	printf( "const uint32_t ecc3_ncrotateS = %u;\n", ecc3_ncrotateS );
 
 	uint32_t ECC3_BINS = ECC3_BPERO*octaves;
 
