@@ -2,10 +2,6 @@
 #define _EMBEDDEDCC3_H
 
 // TODO: Improve performance of ECC3toHEX / HSVtoHEX
-// TODO: Add the Murnane Method to increase performance.
-
-// What if we do an IIR based falloff
-// but, we were very careful about what that IIR window was.
 
 // References:
 //   [1] NC Method https://github.com/CaiB/ColorChord.NET/blob/master/Simulations/BinPeakLocation.m
@@ -16,6 +12,9 @@
 //
 // Useful tool I used:
 //  https://audio.js.org/util/tone-generator/
+//
+// Development notes:
+//  * See the branch notes on murnane-index for the rationale why we don't use murnane indices in CC3.
 
 #ifndef ECC3_BPERO
 	#define ECC3_BPERO 24
