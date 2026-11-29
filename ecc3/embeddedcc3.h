@@ -2,6 +2,7 @@
 #define _EMBEDDEDCC3_H
 
 // TODO: Improve performance of ECC3toHEX / HSVtoHEX
+// TODO: Add the Murnane Method to increase performance.
 
 // What if we do an IIR based falloff
 // but, we were very careful about what that IIR window was.
