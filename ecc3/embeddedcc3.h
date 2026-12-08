@@ -363,15 +363,15 @@ static void ECC3ComputeNotes( embeddedcc3 * ecc )
 		int adjRight = 1;
 		for( i = 0; i < ECC3_BPERO; i++ )
 		{
-			int32_t prevBin = folded_bins[adjLeft];
-			int32_t nextBin = folded_bins[adjRight];
-			int32_t thisBin = folded_bins[i];
+			int32_t prevBin = folded_bins[adjLeft] - ECC3_MIN_AMP_FOR_NOTE;
+			int32_t nextBin = folded_bins[adjRight] - ECC3_MIN_AMP_FOR_NOTE;
+			int32_t thisBin = folded_bins[i] - ECC3_MIN_AMP_FOR_NOTE;
 			int thisfreq = i<<ECC3_SEMIBITSPERBIN;
 			int offset;
 			adjLeft++; if( adjLeft == ECC3_BPERO ) adjLeft = 0;
 			adjRight++; if( adjRight == ECC3_BPERO ) adjRight = 0;
 
-			if( thisBin < ECC3_MIN_AMP_FOR_NOTE ) continue;
+			if( thisBin < 0 ) continue;
 			if( prevBin > thisBin || nextBin > thisBin ) continue;
 			if( prevBin == thisBin && nextBin == thisBin ) continue;
 
