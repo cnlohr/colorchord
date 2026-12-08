@@ -2,10 +2,6 @@
 #define _EMBEDDEDCC3_H
 
 // TODO: Improve performance of ECC3toHEX / HSVtoHEX
-// TODO: Add the Murnane Method to increase performance.
-
-// What if we do an IIR based falloff
-// but, we were very careful about what that IIR window was.
 
 // References:
 //   [1] NC Method https://github.com/CaiB/ColorChord.NET/blob/master/Simulations/BinPeakLocation.m
@@ -16,6 +12,9 @@
 //
 // Useful tool I used:
 //  https://audio.js.org/util/tone-generator/
+//
+// Development notes:
+//  * See the branch notes on murnane-index for the rationale why we don't use murnane indices in CC3.
 
 #ifndef ECC3_BPERO
 	#define ECC3_BPERO 24
@@ -492,9 +491,9 @@ static void ECC3ComputeNotes( embeddedcc3 * ecc )
 	for( int j = 0; j < i; j++ )
 	{
 		//We'd be combining nf2 (j) into nf1 (i) if they're close enough.
-		uint8_t nf1 = ecc->note_peak_freqs[i];
-		uint8_t nf2 = ecc->note_peak_freqs[j];
-		int16_t distance = nf1 - nf2;
+		uint_least8_t nf1 = ecc->note_peak_freqs[i];
+		uint_least8_t nf2 = ecc->note_peak_freqs[j];
+		int_least16_t distance = nf1 - nf2;
 
 		if( nf1 == 255 || nf2 == 255 ) continue;
 
@@ -528,8 +527,8 @@ static void ECC3ComputeNotes( embeddedcc3 * ecc )
 
 		//We need to combine the notes.  We need to move the new note freq
 		//towards the stronger of the two notes.  
-		int16_t amp1 = ecc->note_peak_amps[into];
-		int16_t amp2 = ecc->note_peak_amps[from];
+		int_least16_t amp1 = ecc->note_peak_amps[into];
+		int_least16_t amp2 = ecc->note_peak_amps[from];
 
 		//0 to 32768 porportional to how much of amp1 we want.
 		uint32_t porp = (amp1<<15) / (amp1+amp2+1);  
@@ -672,7 +671,7 @@ static void ECC3UpdateLinearLEDs(embeddedcc3 * ecc)
 
 	// WARNING: Unsigned divide here.  This has to be a divide.  RIP the ch32v002.  It is guaranteed not to be 0.
 	uint32_t porportional = (uint32_t)(ECC3_USE_NUM_LIN_LEDS<<16)/((uint32_t)total_size_all_notes);
-	uint16_t total_accounted_leds = 0;
+	uint_least16_t total_accounted_leds = 0;
 
 	for( i = 0; i < sorted_map_count; i++ )
 	{
@@ -708,7 +707,7 @@ static void ECC3UpdateLinearLEDs(embeddedcc3 * ecc)
 	//This part totally can't run on an embedded system.
 	if( ECC3_LIN_WRAPAROUND )
 	{
-		uint16_t midx = 0;
+		uint_least16_t midx = 0;
 		uint32_t mqty = 100000000;
 		for( j = 0; j < ECC3_USE_NUM_LIN_LEDS; j++ )
 		{
@@ -748,7 +747,7 @@ static void ECC3UpdateLinearLEDs(embeddedcc3 * ecc)
 		if( j >= ECC3_USE_NUM_LIN_LEDS ) j = 0;
 		ecc->ledFreqOutOld[l] = ecc->ledFreqOut[j];
 
-		uint16_t amp = ecc->ledAmpOut[j];
+		uint_least16_t amp = ecc->ledAmpOut[j];
 		if( amp > 255 ) amp = 255;
 		uint32_t color = ECC3toHEX( (ecc->ledFreqOut[j]+ecc->RootNoteOffset)%ECC3_NOTERANGE, 255, amp );
 
@@ -764,8 +763,8 @@ static void ECC3UpdateLinearLEDs(embeddedcc3 * ecc)
 static void ECC3UpdateAllSameLEDs( embeddedcc3 * ecc )
 {
 	int i;
-	uint8_t freq = 0;
-	uint16_t amp = 0;
+	uint_least8_t freq = 0;
+	uint_least16_t amp = 0;
 
 	for( i = 0; i < ECC3_MAXNOTES; i++ )
 	{
